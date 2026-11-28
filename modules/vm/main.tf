@@ -1,40 +1,40 @@
 resource "azurerm_public_ip" "vm" {
-  name                = "pip-${var.project}-${var.environment}"
-  location            = azurerm_resource_group.main.location
-  resource_group_name = azurerm_resource_group.main.name
+  name                = "pip-${var.name_prefix}"
+  location            = var.location
+  resource_group_name = var.resource_group_name
   allocation_method   = "Static"
   sku                 = "Standard"
-  tags                = local.tags
+  tags                = var.tags
 }
 
 resource "azurerm_network_interface" "vm" {
-  name                = "nic-${var.project}-${var.environment}"
-  location            = azurerm_resource_group.main.location
-  resource_group_name = azurerm_resource_group.main.name
-  tags                = local.tags
+  name                = "nic-${var.name_prefix}"
+  location            = var.location
+  resource_group_name = var.resource_group_name
+  tags                = var.tags
 
   ip_configuration {
     name                          = "internal"
-    subnet_id                     = azurerm_subnet.app.id
+    subnet_id                     = var.subnet_id
     private_ip_address_allocation = "Dynamic"
     public_ip_address_id          = azurerm_public_ip.vm.id
   }
 }
 
 resource "azurerm_linux_virtual_machine" "app" {
-  name                            = "vm-${var.project}-${var.environment}"
-  location                        = azurerm_resource_group.main.location
-  resource_group_name             = azurerm_resource_group.main.name
+  name                            = "vm-${var.name_prefix}"
+  location                        = var.location
+  resource_group_name             = var.resource_group_name
   size                            = var.vm_size
   admin_username                  = "azureuser"
   disable_password_authentication = true
   network_interface_ids           = [azurerm_network_interface.vm.id]
   custom_data                     = base64encode(templatefile("${path.module}/cloud-init.yaml.tftpl", { api_image = var.api_image }))
-  tags                            = local.tags
+  tags                            = var.tags
 
   admin_ssh_key {
     username   = "azureuser"
-    public_key = file(pathexpand(var.ssh_public_key_path))
+    public_key = var.ssh_public_key
   }
 
   os_disk {
