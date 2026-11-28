@@ -3,6 +3,7 @@
 ![Terraform](https://img.shields.io/badge/terraform-%3E%3D1.9-7B42BC)
 ![Azure](https://img.shields.io/badge/cloud-azure-0078D4)
 ![License](https://img.shields.io/badge/license-MIT-green)
+[![Terraform](https://github.com/Atemkeng23/azure-infra-terraform/actions/workflows/terraform.yml/badge.svg)](https://github.com/Atemkeng23/azure-infra-terraform/actions/workflows/terraform.yml)
 
 Azure infrastructure, written as code with Terraform, that runs the task API on a Linux VM. The code is split into reusable modules (network, VM) and into environments (dev, prod), each with its own remote state.
 
@@ -27,7 +28,7 @@ No application code lives here. The VM pulls `ghcr.io/atemkeng23/task-api`, pinn
 | Linux VM that runs the container with cloud-init, `/health` checked | Done |
 | Reusable modules and separate dev and prod environments | Done |
 | Monthly budget with email alerts | Done (set in the portal) |
-| CI: `terraform fmt` and `validate` on pull requests | To do |
+| CI: `terraform fmt` and `validate` for dev and prod on every pull request | Done |
 | Prod environment deployed | Not yet |
 | HTTPS, load balancer, managed identity | Planned |
 
@@ -110,6 +111,16 @@ az group exists --name rg-taskapi-dev   # should print false
 
 The modules only declare resources. The provider, the backend and the values live in each environment. The VM module receives the content of the SSH key, not a path, so it doesn't depend on the local disk.
 
+## CI pipeline
+
+`.github/workflows/terraform.yml` runs on every pull request and on every push to `main`, once for each environment:
+
+1. `terraform fmt -check -recursive` fails if a file isn't formatted.
+2. `terraform init -backend=false -lockfile=readonly` downloads the providers without touching the remote state. With `readonly`, it fails if the lock file would have to change.
+3. `terraform validate` checks the syntax, the types and the module calls.
+
+The pipeline never connects to Azure and needs no secret. Its permissions are read-only. `hashicorp/setup-terraform` is pinned to a commit SHA (v4.0.1), and Terraform to the same version I use locally (1.17.2).
+
 ## Security and cost
 
 - **Network:** SSH and the API are reachable only from `admin_cidr`. A validation rule refuses `0.0.0.0/0`.
@@ -159,6 +170,8 @@ The modules only declare resources. The provider, the backend and the values liv
 │   │   └── .terraform.lock.hcl
 │   └── prod/
 │       └── (same files)
+├── .github/
+│   └── workflows/terraform.yml
 ├── .gitignore
 ├── LICENSE
 └── README.md
