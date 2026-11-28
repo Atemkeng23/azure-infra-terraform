@@ -28,6 +28,7 @@ No application code lives here. The VM pulls `ghcr.io/atemkeng23/task-api`, pinn
 | Linux VM that runs the container with cloud-init, `/health` checked | Done |
 | Reusable modules and separate dev and prod environments | Done |
 | Monthly budget with email alerts | Done (set in the portal) |
+| Dependabot for GitHub Actions and Terraform providers | Done |
 | CI: `terraform fmt` and `validate` for dev and prod on every pull request | Done |
 | Prod environment deployed | Not yet |
 | HTTPS, load balancer, managed identity | Planned |
@@ -128,6 +129,7 @@ The pipeline never connects to Azure and needs no secret. Its permissions are re
 - **State:** stored in Azure, never in Git. Shared key access is disabled on the state storage account, blob versioning is on, and Terraform signs in with Entra ID.
 - **Git:** `.gitignore` excludes state files, `.terraform/`, `*.tfvars` and saved plans (`tfplan`). The `.terraform.lock.hcl` files are committed, because they pin the provider versions.
 - **Image:** pinned to a commit tag, so two deployments run the same code.
+- **Updates:** every week, Dependabot opens pull requests for the GitHub Actions, SHA pins included, and for the azurerm provider in the lock file of each environment. The CI checks each of these pull requests before I merge it.
 - **Budget:** a monthly budget of 5 € sends email alerts at 50 %, 80 % and 100 %. A budget only warns and never stops anything, so every test ends with `terraform destroy`.
 - **Bootstrap:** `rg-tfstate` is not managed by this code, and `terraform destroy` never removes it. It costs a few cents a month. Delete it by hand at the very end with `az group delete -n rg-tfstate`.
 
@@ -171,7 +173,8 @@ The pipeline never connects to Azure and needs no secret. Its permissions are re
 │   └── prod/
 │       └── (same files)
 ├── .github/
-│   └── workflows/terraform.yml
+│   ├── workflows/terraform.yml
+│   └── dependabot.yml
 ├── .gitignore
 ├── LICENSE
 └── README.md
