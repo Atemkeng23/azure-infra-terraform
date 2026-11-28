@@ -15,3 +15,13 @@ variable "environment" {
   type        = string
   default     = "dev"
 }
+
+variable "admin_cidr" {
+  description = "Public IP range allowed to reach the VM, for example 203.0.113.10/32"
+  type        = string
+
+  validation {
+    condition     = can(cidrhost(var.admin_cidr, 0)) && var.admin_cidr != "0.0.0.0/0"
+    error_message = "admin_cidr must be a valid CIDR and must not open the rules to the whole Internet."
+  }
+}
