@@ -13,3 +13,11 @@ output "virtual_network_name" {
 output "app_subnet_id" {
   value = azurerm_subnet.app.id
 }
+
+output "vm_public_ip" {
+  value = azurerm_public_ip.vm.ip_address
+}
+
+output "api_health_url" {
+  value = "http://${azurerm_public_ip.vm.ip_address}:8000/health"
+}
