@@ -32,6 +32,7 @@ No application code lives here. The VM pulls `ghcr.io/atemkeng23/task-api`, pinn
 | CI: `terraform fmt` and `validate` for dev and prod on every pull request | Done |
 | CI: `terraform plan` on pull requests, signed in to Azure with OIDC | Done |
 | CI: Trivy scan of the Terraform code, fails on CRITICAL and HIGH | Done |
+| Ruleset on `main`: pull request and all five checks required | Done |
 | Prod environment deployed | Not yet |
 | HTTPS, load balancer, managed identity | Planned |
 
@@ -138,6 +139,26 @@ The plan job signs in with **OIDC**, so no Azure secret is stored in GitHub:
 
 `hashicorp/setup-terraform` is pinned to a commit SHA (v4.0.1), and Terraform to the same version I use locally (1.17.2). There is no `apply` in CI: applying stays a manual step on my machine.
 
+### Proof that the scan blocks a real risk
+
+In [pull request #12](https://github.com/Atemkeng23/azure-infra-terraform/pull/12), I deliberately opened SSH to the whole Internet (`source_address_prefix = "*"`). The `security` job failed with **AZU-0047 (CRITICAL)**, *Security group rule allows unrestricted ingress from any IP address*, and pointed at the exact line. I closed the pull request without merging it.
+
+### Accepted risks
+
+None at the moment. If a finding ever has to be accepted, it goes in a `.trivyignore` file at the root, with one line per check: the check ID, why the risk is acceptable, and when to review it again. An exception without a reason is hidden debt.
+
+## Branch protection
+
+A GitHub ruleset, `protect-main`, protects the default branch:
+
+- every change goes through a pull request;
+- the pull request can only be merged when `validate (dev)`, `validate (prod)`, `plan (dev)`, `plan (prod)` and `security` have passed;
+- force pushes and deletion of `main` are blocked.
+
+Without the ruleset, GitHub still showed pull request #12 as "Able to merge" although its `security` check had failed. The ruleset turns the checks from advice into a gate.
+
+Even with all checks green, the CI never runs `terraform apply`. I create the infrastructure by hand, after reading the plan. This is a deliberate safety choice for this project.
+
 ## Security and cost
 
 - **Network:** SSH and the API are reachable only from `admin_cidr`. A validation rule refuses `0.0.0.0/0`.
@@ -206,6 +227,8 @@ The plan job signs in with **OIDC**, so no Azure secret is stored in GitHub:
 - How cloud-init turns a fresh VM into a running container at first boot.
 - How modules and environments avoid copy-paste. Moving resources into a module changes their address in the state: on live infrastructure, `moved` blocks avoid a destroy and recreate.
 - Why cloud costs need guards: a budget, a pinned VM size, and a destroy after every test.
+- How to sign in from CI to Azure with OIDC, so no secret is stored in GitHub.
+- How a security scanner and a branch ruleset work together: the scan finds the risk, the ruleset makes sure nobody can merge it anyway.
 
 ## License
 
