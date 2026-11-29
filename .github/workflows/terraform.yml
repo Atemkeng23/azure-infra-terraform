@@ -29,3 +29,46 @@ jobs:
 
       - name: Validate
         run: terraform -chdir=environments/${{ matrix.env }} validate
+
+  plan:
+    needs: validate
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    strategy:
+      matrix:
+        env: [dev, prod]
+    env:
+      ARM_USE_OIDC: "true"
+      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      TF_VAR_admin_cidr: "203.0.113.10/32"
+      TF_VAR_ssh_public_key_path: /tmp/ci_key.pub
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: "1.17.2"
+          terraform_wrapper: false
+
+      - name: Throwaway SSH key for planning
+        run: ssh-keygen -t ed25519 -N "" -f /tmp/ci_key -q
+
+      - name: Init
+        run: terraform -chdir=environments/${{ matrix.env }} init -input=false -lockfile=readonly
+
+      - name: Plan
+        run: terraform -chdir=environments/${{ matrix.env }} plan -input=false -lock-timeout=60s -out=tfplan
+
+      - name: Show the plan in the job summary
+        run: |
+          {
+            echo '## Plan for ${{ matrix.env }}'
+            echo '```'
+            terraform -chdir=environments/${{ matrix.env }} show -no-color tfplan
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
