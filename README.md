@@ -118,7 +118,7 @@ The modules only declare resources. The provider, the backend and the values liv
 
 `.github/workflows/terraform.yml` has three jobs. `validate` and `plan` run once for dev and once for prod.
 
-**`security`** runs on every pull request and on every push to `main`, in parallel with `validate`. It scans the Terraform code with [Trivy](https://trivy.dev/) (`trivy config`) and fails on any CRITICAL or HIGH misconfiguration, for example a security rule open to the whole Internet. `admin_cidr` gets a documentation address, so that Trivy can evaluate the NSG rules. The action is pinned to the same commit SHA as in task-api-docker. The first scan found 0 issues in `environments/dev`, `environments/prod` and `modules/vm`.
+**`security`** runs on every pull request and on every push to `main`, in parallel with `validate`. It scans the Terraform code with [Trivy](https://trivy.dev/) (`trivy config`) and fails on any CRITICAL or HIGH misconfiguration, for example a security rule open to the whole Internet. `admin_cidr` gets a documentation address, so that Trivy can evaluate the NSG rules. The action is pinned to the same commit SHA as in task-api-docker. The Trivy binary itself is pinned with `version: v0.76.2`, because the action's default (0.70.0) skipped the newest checks. The first scan found 0 issues in `environments/dev`, `environments/prod` and `modules/vm`.
 
 **`validate`** runs on every pull request and on every push to `main`. It never connects to Azure:
 
