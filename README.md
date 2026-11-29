@@ -30,6 +30,7 @@ No application code lives here. The VM pulls `ghcr.io/atemkeng23/task-api`, pinn
 | Monthly budget with email alerts | Done (set in the portal) |
 | Dependabot for GitHub Actions and Terraform providers | Done |
 | CI: `terraform fmt` and `validate` for dev and prod on every pull request | Done |
+| CI: `terraform plan` on pull requests, signed in to Azure with OIDC | Done |
 | Prod environment deployed | Not yet |
 | HTTPS, load balancer, managed identity | Planned |
 
@@ -114,13 +115,25 @@ The modules only declare resources. The provider, the backend and the values liv
 
 ## CI pipeline
 
-`.github/workflows/terraform.yml` runs on every pull request and on every push to `main`, once for each environment:
+`.github/workflows/terraform.yml` has two jobs, each run once for dev and once for prod.
+
+**`validate`** runs on every pull request and on every push to `main`. It never connects to Azure:
 
 1. `terraform fmt -check -recursive` fails if a file isn't formatted.
 2. `terraform init -backend=false -lockfile=readonly` downloads the providers without touching the remote state. With `readonly`, it fails if the lock file would have to change.
 3. `terraform validate` checks the syntax, the types and the module calls.
 
-The pipeline never connects to Azure and needs no secret. Its permissions are read-only. `hashicorp/setup-terraform` is pinned to a commit SHA (v4.0.1), and Terraform to the same version I use locally (1.17.2).
+**`plan`** runs on pull requests only, after `validate`. It connects to the real subscription and the real remote state, then writes the plan to the job summary. A reviewer sees exactly what a merge would change before anything is applied.
+
+The plan job signs in with **OIDC**, so no Azure secret is stored in GitHub:
+
+- GitHub gives the job a short-lived signed token (`id-token: write`).
+- The Entra ID app `gh-terraform-plan` trusts that token through a federated credential, and only for `pull_request` events of this repository.
+- The client, tenant and subscription IDs are repository *variables*, not secrets: they are identifiers, not passwords.
+- The app has **Reader** on the subscription and **Storage Blob Data Contributor** on the state account only. It can read and plan, but it can't create or delete a resource.
+- In CI, `admin_cidr` is a documentation address (`203.0.113.10/32`), and the SSH key is generated in the job and thrown away.
+
+`hashicorp/setup-terraform` is pinned to a commit SHA (v4.0.1), and Terraform to the same version I use locally (1.17.2). There is no `apply` in CI: applying stays a manual step on my machine.
 
 ## Security and cost
 
@@ -141,6 +154,7 @@ The pipeline never connects to Azure and needs no secret. Its permissions are re
 | `InvalidRequestFormat: Cannot parse the request` on the NSG | Two security rules had the same name | Each rule has a unique name: `AllowSshFromAdmin`, `AllowApiFromAdmin` |
 | `Standard_B1s` missing from `az vm list-skus` | Only B-series v2 sizes are offered in `swedencentral` | `Standard_B2ats_v2`. The `p` sizes are Arm and can't run the amd64 image. |
 | `Destroy cancelled` | I typed `y` | Terraform only accepts `yes` |
+| `AADSTS700213: No matching federated identity record found` in the CI plan | GitHub now sends an OIDC subject with numeric IDs, `repo:Atemkeng23@<owner-id>/azure-infra-terraform@<repo-id>:pull_request`, not the plain name | Created the federated credential with the exact subject shown in the error |
 | `Error acquiring the state lock` | Two `terraform plan` ran at the same time | Wait for the other run instead of forcing the lock |
 | `No state file was found!` after the refactor | I ran Terraform from the repository root | Run it from `environments/<env>` |
 | `Invoke-RestMethod`: unable to connect, right after `apply` | cloud-init was still installing Docker and pulling the image | Wait and retry: the API answered a few minutes later |
