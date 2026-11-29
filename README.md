@@ -31,6 +31,7 @@ No application code lives here. The VM pulls `ghcr.io/atemkeng23/task-api`, pinn
 | Dependabot for GitHub Actions and Terraform providers | Done |
 | CI: `terraform fmt` and `validate` for dev and prod on every pull request | Done |
 | CI: `terraform plan` on pull requests, signed in to Azure with OIDC | Done |
+| CI: Trivy scan of the Terraform code, fails on CRITICAL and HIGH | Done |
 | Prod environment deployed | Not yet |
 | HTTPS, load balancer, managed identity | Planned |
 
@@ -115,7 +116,9 @@ The modules only declare resources. The provider, the backend and the values liv
 
 ## CI pipeline
 
-`.github/workflows/terraform.yml` has two jobs, each run once for dev and once for prod.
+`.github/workflows/terraform.yml` has three jobs. `validate` and `plan` run once for dev and once for prod.
+
+**`security`** runs on every pull request and on every push to `main`, in parallel with `validate`. It scans the Terraform code with [Trivy](https://trivy.dev/) (`trivy config`) and fails on any CRITICAL or HIGH misconfiguration, for example a security rule open to the whole Internet. `admin_cidr` gets a documentation address, so that Trivy can evaluate the NSG rules. The action is pinned to the same commit SHA as in task-api-docker. The first scan found 0 issues in `environments/dev`, `environments/prod` and `modules/vm`.
 
 **`validate`** runs on every pull request and on every push to `main`. It never connects to Azure:
 
