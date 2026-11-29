@@ -32,6 +32,8 @@ jobs:
 
   security:
     runs-on: ubuntu-latest
+    env:
+      TF_VAR_admin_cidr: "203.0.113.10/32"
     steps:
       - uses: actions/checkout@v7
 
